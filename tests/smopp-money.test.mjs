@@ -6,8 +6,8 @@ const src = fs.readFileSync(new URL('../neon-api/functions/_smopp.js', import.me
   .replace(/^export /gm, '');
 const context = { console, fetch };
 vm.createContext(context);
-vm.runInContext(src + '\nthis.moneyOf = moneyOf;\nthis.paymentsNet = paymentsNet;\nthis.needsSmartMovingCloseOut = needsSmartMovingCloseOut;\nthis.referralFieldPatch = referralFieldPatch;\nthis.uuidsInNotes = uuidsInNotes;', context);
-const { moneyOf, paymentsNet, needsSmartMovingCloseOut, referralFieldPatch, uuidsInNotes } = context;
+vm.runInContext(src + '\nthis.moneyOf = moneyOf;\nthis.paymentsNet = paymentsNet;\nthis.needsSmartMovingCloseOut = needsSmartMovingCloseOut;\nthis.referralFieldPatch = referralFieldPatch;\nthis.uuidsInNotes = uuidsInNotes;\nthis.moneyLabel = moneyLabel;\nthis.jobAlertTitle = jobAlertTitle;\nthis.parseMoneyLabel = parseMoneyLabel;\nthis.bookedAmountSuffix = bookedAmountSuffix;', context);
+const { moneyOf, paymentsNet, needsSmartMovingCloseOut, referralFieldPatch, uuidsInNotes, moneyLabel, jobAlertTitle, parseMoneyLabel, bookedAmountSuffix } = context;
 const plain = (v) => JSON.parse(JSON.stringify(v));
 
 // 1. Single job, estimate only — no actuals, so the opportunity estimate wins
@@ -110,5 +110,34 @@ assert.equal(moneyOf(closeOut, 'booked'), 10000);
 closeOut.payments = [{ amount: 500, tipAmount: 100 }];
 assert.equal(needsSmartMovingCloseOut(closeOut, '2026-11-13'), false);
 assert.equal(moneyOf(closeOut, 'booked'), 3300);
+
+
+assert.equal(moneyLabel(1240), '$1,240');
+assert.equal(moneyLabel(4150.4), '$4,150.40');
+assert.equal(moneyLabel(526.4), '$526.40');
+assert.equal(moneyLabel(0), '');
+assert.equal(moneyLabel(null), '');
+assert.equal(moneyLabel(''), '');
+assert.equal(jobAlertTitle('booked', 'Arielle Mitton', 4150.4), 'Booked: Arielle Mitton, $4,150.40');
+assert.equal(jobAlertTitle('booked', 'Arielle Mitton', 0), 'Booked: Arielle Mitton');
+assert.equal(jobAlertTitle('completed', 'Jen Kang', 2500), 'Completed: Jen Kang, $2,500');
+const sms = (title, body) => 'Neon CRM: ' + title + (body ? '. ' + body : '');
+assert.equal(
+  sms(jobAlertTitle('booked', 'Arielle Mitton', 4150.4), 'Referred by Hot Tubs NW.'),
+  'Neon CRM: Booked: Arielle Mitton, $4,150.40. Referred by Hot Tubs NW.',
+);
+assert.equal(
+  sms('While you were off', '1 partner referral booked' + bookedAmountSuffix([{ event: 'job_booked', title: 'Booked: Arielle Mitton, $4,150.40' }])),
+  'Neon CRM: While you were off. 1 partner referral booked, $4,150.40',
+);
+assert.equal(bookedAmountSuffix([
+  { event: 'job_booked', title: 'Booked: Arielle Mitton, $4,150.40' },
+  { event: 'job_booked', title: 'Booked: Linda Roggenburg, $526.40' },
+]), ', $4,676.80');
+assert.equal(bookedAmountSuffix([
+  { event: 'job_booked', title: 'Booked: Arielle Mitton, $4,150.40' },
+  { event: 'job_booked', title: 'Booked: Someone' },
+]), '');
+assert.equal(parseMoneyLabel('Booked: Arielle Mitton'), 0);
 
 console.log('smopp moneyOf tests passed');

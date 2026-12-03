@@ -12,6 +12,7 @@ const { PAYOUT_ALERT_DAYS, HISTORICAL_PAYOUT_NOTE, payoutAlertDecision, payoutAl
 const { onRequestPost: webhook } = await import('../neon-api/functions/api/smartmovingWebhook.js');
 const { onRequestPost: reconcile } = await import('../neon-api/functions/api/reconcileSmartMoving.js');
 const { resetPushContext } = await import('../neon-api/functions/_push.js');
+const { jobAlertTitle } = await import('../neon-api/functions/_smopp.js');
 
 const TODAY = '2026-11-20';
 const day = (iso, delta) => {
@@ -230,13 +231,13 @@ async function runCase(via, spec) {
   if (want === 'job_completed') {
     assert.equal(completed.length, 1, spec.name + ' ' + via);
     assert.equal(booked.length, 0);
-    assert.equal(completed[0].title, 'Completed: ' + customer);
+    assert.equal(completed[0].title, jobAlertTitle('completed', customer, spec.amount));
     const phrase = via === 'reconcile' ? 'Their payout may be due.' : 'Their payout is due.';
     assert.equal(completed[0].body, 'Referred by ' + spec.partner + '. ' + phrase);
   } else if (want === 'job_booked') {
     assert.equal(booked.length, 1, spec.name + ' ' + via);
     assert.equal(completed.length, 0);
-    assert.equal(booked[0].title, 'Booked: ' + customer);
+    assert.equal(booked[0].title, jobAlertTitle('booked', customer, spec.amount));
     assert.equal(booked[0].body, 'Referred by ' + spec.partner + '.');
   } else {
     assert.equal(completed.length, 0, spec.name + ' ' + via + ' alerted: ' + JSON.stringify(completed));

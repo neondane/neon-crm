@@ -41,6 +41,41 @@ export function moneyStr(n) {
   return s.replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
 }
 
+/** Display amount for alerts, e.g. $1,240 or $4,150.40. Empty when the amount is unknown or not positive. */
+export function moneyLabel(n) {
+  const r = round2(n);
+  if (!(r > 0)) return '';
+  const [whole, frac] = r.toFixed(2).split('.');
+  const withCommas = whole.replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  return frac === '00' ? '$' + withCommas : '$' + withCommas + '.' + frac;
+}
+
+/** Booked / completed alert title. Omits the amount when it is unknown. */
+export function jobAlertTitle(stage, customer, amount) {
+  const name = String(customer || 'a job').trim() || 'a job';
+  const prefix = String(stage || '').toLowerCase() === 'completed' ? 'Completed: ' : 'Booked: ';
+  const money = moneyLabel(amount);
+  return money ? prefix + name + ', ' + money : prefix + name;
+}
+
+/** Last $ amount in a title, or 0 if none. */
+export function parseMoneyLabel(text) {
+  const matches = String(text || '').match(/\$\d{1,3}(?:,\d{3})*(?:\.\d{1,2})?/g);
+  if (!matches || !matches.length) return 0;
+  const n = Number(matches[matches.length - 1].replace(/[$,]/g, ''));
+  return Number.isFinite(n) && n > 0 ? n : 0;
+}
+
+/** Suffix ", $1,240" for booked alerts in a quiet-hours digest. Only when every booked item has a known amount. */
+export function bookedAmountSuffix(notifications) {
+  const booked = (notifications || []).filter((n) => n && n.event === 'job_booked');
+  if (!booked.length) return '';
+  const amounts = booked.map((n) => parseMoneyLabel(n.title));
+  if (amounts.some((n) => !(n > 0))) return '';
+  const money = moneyLabel(amounts.reduce((a, b) => a + b, 0));
+  return money ? ', ' + money : '';
+}
+
 async function smFetch(key, path) {
   try {
     const r = await fetch(SM_BASE + path, { headers: { 'x-api-key': key, Accept: 'application/json' } });

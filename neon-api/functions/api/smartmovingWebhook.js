@@ -17,7 +17,7 @@ import { endpoint, preflight, sb } from '../_shared.js';
 import { matchContact, loadAliases } from '../_match.js';
 import { dispatch } from '../_webhooks.js';
 import { emitEvent } from '../_push.js';
-import { smOpp, moneyOf, needsSmartMovingCloseOut, oppNoteIds, notesContainId, referralIdFilter, referralFieldPatch } from '../_smopp.js';
+import { smOpp, moneyOf, needsSmartMovingCloseOut, oppNoteIds, notesContainId, referralIdFilter, referralFieldPatch, jobAlertTitle } from '../_smopp.js';
 import { appendHistoricalNote, payoutAlertLookup } from '../_payoutGate.js';
 
 const GENERIC = /google|yelp|\bweb\b|website|online|bing|drive.?by|signage|sign\b|past customer|return(ing)? customer|repeat customer|former customer|facebook|instagram|social|yard sign|billboard|angi|thumbtack|home.?advisor|walk.?in|truck|wrap|\bnone\b|^n\/?a$|^other$|unknown|search engine|chat ?gpt|openai|\bclaude\b|perplexity|gemini|copilot|\bai\b/i;
@@ -129,7 +129,7 @@ async function emitJob(env, waitUntil, stage, data) {
       if (stage === 'completed') await dispatch(env, 'payout.due', data);
       // One alert per job + stage, ever (source_key), so SmartMoving's burst of webhooks can't double-alert.
       await emitEvent(env, { event: stage === 'booked' ? 'job_booked' : 'job_completed',
-        title: (stage === 'booked' ? 'Booked: ' : 'Completed: ') + (data.customer || 'a job'),
+        title: jobAlertTitle(stage, data.customer, data.amount),
         body: data.partner ? 'Referred by ' + data.partner + (stage === 'completed' ? '. Their payout is due.' : '.') : (stage === 'completed' ? 'Job completed.' : 'Job booked.'),
         url: stage === 'completed' ? '/app/#payouts' : '/app/#referrals',
         source_key: 'job:' + (data.oppId || data.leadId || data.refId || data.customer || 'x') + ':' + stage }).catch(() => {});

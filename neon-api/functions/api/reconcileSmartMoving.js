@@ -29,7 +29,7 @@
 import { endpoint, preflight, sb } from '../_shared.js';
 import { matchContact, loadAliases } from '../_match.js';
 import { emitEvent } from '../_push.js';
-import { loadOpp, moneyOf, needsSmartMovingCloseOut, oppNoteIds, notesContainId, referralIdFilter, referralFieldPatch, uuidsInNotes } from '../_smopp.js';
+import { loadOpp, moneyOf, needsSmartMovingCloseOut, oppNoteIds, notesContainId, referralIdFilter, referralFieldPatch, uuidsInNotes, jobAlertTitle } from '../_smopp.js';
 import { appendHistoricalNote, payoutAlertLookup } from '../_payoutGate.js';
 
 const SM_BASE = 'https://api-public.smartmoving.com/v1';
@@ -234,7 +234,7 @@ async function reconcileOne(db, oppId, contacts, refsByContact, key, dry, applyL
           } catch (_) { send = false; }
         }
         if (send) {
-          await emitEvent(env, { event: stage === 'booked' ? 'job_booked' : 'job_completed', title: (stage === 'booked' ? 'Booked: ' : 'Completed: ') + cust,
+          await emitEvent(env, { event: stage === 'booked' ? 'job_booked' : 'job_completed', title: jobAlertTitle(stage, cust, amount),
             body: 'Referred by ' + match.name + (stage === 'completed' ? '. Their payout may be due.' : '.'), url: stage === 'completed' ? '/app/#payouts' : '/app/#referrals',
             source_key: 'job:' + (opp.id || oppId) + ':' + stage }).catch(() => {});
         }
