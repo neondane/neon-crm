@@ -12,6 +12,7 @@
  */
 import { sendWebPush } from './_webpush.js';
 import { EVENT_BY_KEY, wants, isUrgent } from './_events.js';
+import { bookedAmountSuffix } from './_smopp.js';
 
 export function db(env) {
   const base = String(env.SUPABASE_URL || '').replace(/\/$/, '');
@@ -144,6 +145,20 @@ export async function emitEvent(env, ev, opts) {
   return n;
 }
 
+
+/** Body parts for a "While you were off" digest. Booked items include a total only when every amount is known. */
+export function quietSummaryParts(notifications) {
+  const counts = {};
+  (notifications || []).forEach((n) => { counts[n.event] = (counts[n.event] || 0) + 1; });
+  const words = { text_in: ['text', 'texts'], email_in: ['email', 'emails'], referral_new: ['referral', 'referrals'], lead_website: ['website lead', 'website leads'], lead_facebook: ['Facebook lead', 'Facebook leads'] };
+  return Object.entries(counts).map(([k, c]) => {
+    const pair = words[k] || [EVENT_BY_KEY[k] ? EVENT_BY_KEY[k].label.toLowerCase() : k, EVENT_BY_KEY[k] ? EVENT_BY_KEY[k].label.toLowerCase() : k];
+    let label = c + ' ' + pair[c === 1 ? 0 : 1];
+    if (k === 'job_booked') label += bookedAmountSuffix(notifications);
+    return label;
+  });
+}
+
 /** When someone's quiet hours end, send ONE push summing up what waited. */
 export async function quietSummaries(env, now) {
   const d = db(env); const pt = pacificNow(now); const ctx = await pushContext(env);
@@ -158,10 +173,8 @@ export async function quietSummaries(env, now) {
     await d.post('notify_prefs?on_conflict=user_email', { user_email: p.email, last_summary_at: new Date().toISOString() }, 'resolution=merge-duplicates,return=minimal').catch(() => {});
     const ids = [...new Set((held || []).filter((h) => h.channel === 'push').map((h) => h.notification_id))];
     if (!ids.length) continue;
-    const ns = await d.get('notifications?select=id,event&id=in.(' + ids.join(',') + ')');
-    const counts = {}; ns.forEach((n) => { counts[n.event] = (counts[n.event] || 0) + 1; });
-    const words = { text_in: ['text', 'texts'], email_in: ['email', 'emails'], referral_new: ['referral', 'referrals'], lead_website: ['website lead', 'website leads'], lead_facebook: ['Facebook lead', 'Facebook leads'] };
-    const parts = Object.entries(counts).map(([k, c]) => c + ' ' + ((words[k] || [EVENT_BY_KEY[k] ? EVENT_BY_KEY[k].label.toLowerCase() : k, EVENT_BY_KEY[k] ? EVENT_BY_KEY[k].label.toLowerCase() : k])[c === 1 ? 0 : 1]));
+    const ns = await d.get('notifications?select=id,event,title&id=in.(' + ids.join(',') + ')');
+    const parts = quietSummaryParts(ns);
     const sum = await emitEvent(env, { event: 'test', title: 'While you were off', body: parts.join(', '), url: '/app/#alerts', target_email: p.email, source_key: 'summary:' + p.email + ':' + pt.date });
     await d.patch('notification_deliveries?user_email=eq.' + encodeURIComponent(p.email) + '&status=eq.held', { status: 'summarized' }).catch(() => {});
     out.push({ email: p.email, items: ids.length, sent: !!sum });
