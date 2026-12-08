@@ -45,6 +45,12 @@ async function notifyTeam(env, a) {
   } catch (e) { return false; }
 }
 
+/** Deep link for a new applicant. The partners list is used only when the insert did not return an id. */
+export function partnerApplyProfileUrl(ins) {
+  const cid = Array.isArray(ins) && ins[0] && ins[0].id;
+  return cid ? '/app/#p/' + cid : '/app/#partners';
+}
+
 async function addContact(env, a) {
   try {
     var noteParts = ['Preferred Partner APPLICATION (via /partners page).'];
@@ -59,8 +65,8 @@ async function addContact(env, a) {
       type: 'Realtor',
       notes: noteParts.join('\n'),
     };
-    await sb(env).insert('contacts', row, { returning: 'minimal' });
-    await emitEvent(env, { event: 'partner_apply', title: 'Partner application: ' + String(a.name || 'New realtor').slice(0, 40), body: (a.brokerage ? a.brokerage + '. ' : '') + 'Open their profile to activate their portal.', url: '/app/#partners', source_key: 'apply:' + String(a.email || a.phone || a.name || '').toLowerCase() + ':' + new Date().toISOString().slice(0, 10) }).catch(() => {});
+    const ins = await sb(env).insert('contacts', row, { returning: 'representation' });
+    await emitEvent(env, { event: 'partner_apply', title: 'Partner application: ' + String(a.name || 'New realtor').slice(0, 40), body: (a.brokerage ? a.brokerage + '. ' : '') + 'Open their profile to activate their portal.', url: partnerApplyProfileUrl(ins), source_key: 'apply:' + String(a.email || a.phone || a.name || '').toLowerCase() + ':' + new Date().toISOString().slice(0, 10) }).catch(() => {});
     return true;
   } catch (e) { return false; }
 }

@@ -2,7 +2,7 @@
    - Keeps the app shell (page, icons, manifest) so it opens fast and works offline.
    - NEVER caches data: Supabase, /api/*, neon-api and Access requests always go to the network.
    - Push handlers are ready for Phase 4 (nothing subscribes yet). */
-const SHELL = 'ncrm-shell-v9';
+const SHELL = 'ncrm-shell-v10';
 const SHELL_FILES = ['/app/', '/app/manifest.webmanifest', '/app/icons/icon-192.png?v=2', '/app/icons/icon-512.png?v=2', '/app/icons/apple-touch-icon.png?v=2', '/app/icons/favicon-64.png?v=2'];
 self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => Promise.all(SHELL_FILES.map((u) => fetch(u, { credentials: 'same-origin' }).then((r) => { if (r.ok && r.type === 'basic') return c.put(u, r); }).catch(() => {})))).then(() => self.skipWaiting()));
@@ -37,7 +37,15 @@ self.addEventListener('notificationclick', (e) => {
   const url = new URL((e.notification.data && e.notification.data.url) || '/app/#inbox', self.location.origin).href;
   e.waitUntil((async () => {
     const cs = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
-    for (const c of cs) { if (c.url.includes('/app/')) { await c.focus(); try { await c.navigate(url); } catch (_) { c.postMessage({ type: 'open', url }); } return; } }
+    for (const c of cs) {
+      let path = '';
+      try { path = new URL(c.url).pathname; } catch (_) { path = ''; }
+      if (path.startsWith('/app')) {
+        try { await c.focus(); } catch (_) {}
+        c.postMessage({ type: 'open', url });
+        return;
+      }
+    }
     await self.clients.openWindow(url);
   })());
 });

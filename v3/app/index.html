@@ -1466,7 +1466,14 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 if ('serviceWorker' in navigator) { window.addEventListener('load', () => { navigator.serviceWorker.register('/app/sw.js', { scope: '/app/' }).catch(() => {}); }); }
 setOnline();
 try { localStorage.setItem('ncrm:opens', String(+(localStorage.getItem('ncrm:opens') || 0) + 1)); } catch (_) {}
-navigator.serviceWorker && navigator.serviceWorker.addEventListener && navigator.serviceWorker.addEventListener('message', (e) => { if (e.data && e.data.type === 'push') { loadMessages(true).then(() => { updateBadge(); if (/^#(inbox|home|chat)/.test(location.hash || '#home')) render(); }).catch(() => {}); } });
+navigator.serviceWorker && navigator.serviceWorker.addEventListener && navigator.serviceWorker.addEventListener('message', (e) => {
+  if (e.data && e.data.type === 'open' && e.data.url) {
+    const h = new URL(e.data.url, location.origin).hash || '#home';
+    if (location.hash === h) render(); else location.hash = h;
+    return;
+  }
+  if (e.data && e.data.type === 'push') { loadMessages(true).then(() => { updateBadge(); if (/^#(inbox|home|chat)/.test(location.hash || '#home')) render(); }).catch(() => {}); }
+});
 render();
 loadMe();
 </script>
